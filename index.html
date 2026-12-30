@@ -131,18 +131,22 @@ async function ensurePyodide() {
       const py = await loadPyodide({
         indexURL: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/",
       });
-      py.FS.mkdirTree("sim");
+      const APP_DIR = "/vtc_app";
+      py.FS.mkdirTree(APP_DIR + "/sim");
+      const encoder = new TextEncoder();
       for (const relPath of PY_FILES) {
         const res = await fetch("./" + relPath, { cache: "no-store" });
         if (!res.ok) throw new Error("Failed to load " + relPath + " (" + res.status + ")");
         const code = await res.text();
-        py.FS.writeFile(relPath, code);
+        py.FS.writeFile(APP_DIR + "/" + relPath, encoder.encode(code));
       }
-      await py.runPythonAsync("import sys; sys.path.insert(0, '.'); import presets");
+      await py.runPythonAsync("import sys; sys.path.insert(0, '/vtc_app'); import presets");
       setStatus("브라우저 실행 준비 완료 (서버 없음)", "var(--green)");
       return py;
     })().catch(err => {
-      setStatus("로딩 실패: " + err.message, "var(--danger)");
+      console.error("Pyodide init error:", err);
+      const msg = (err && (err.message || err.toString())) || String(err);
+      setStatus("로딩 실패: " + msg, "var(--danger)");
       pyodideReadyPromise = null;
       throw err;
     });
@@ -164,7 +168,9 @@ async function downloadNumbersCsv() {
     a.remove();
     URL.revokeObjectURL(url);
   } catch (err) {
-    alert("CSV 생성 중 오류가 발생했습니다: " + err.message);
+    console.error("CSV export error:", err);
+    const msg = (err && (err.message || err.toString())) || String(err);
+    alert("CSV 생성 중 오류가 발생했습니다: " + msg);
   }
 }
 </script>
@@ -377,7 +383,9 @@ async function runSim() {
     json = JSON.parse(resultStr);
     setStatus("완료 (브라우저에서 실행됨)", "var(--green)");
   } catch (err) {
-    setStatus("실행 오류: " + err.message, "var(--danger)");
+    console.error("Simulation run error:", err);
+    const msg = (err && (err.message || err.toString())) || String(err);
+    setStatus("실행 오류: " + msg, "var(--danger)");
     return;
   }
   DATA = json.results;
